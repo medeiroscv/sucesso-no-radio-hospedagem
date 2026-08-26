@@ -152,12 +152,11 @@ function billing_aplicar_liberacao_produto(int $clienteId, int $produtoId, ?int 
             if ($faturaId) {
                 app_pdo()->prepare(
                     'INSERT INTO cliente_produtos (cliente_id, produto_id, fatura_id, liberado_em, created_at) VALUES (?,?,?,NOW(),NOW())
-                     ON CONFLICT (cliente_id, produto_id) DO UPDATE SET fatura_id = EXCLUDED.fatura_id, liberado_em = NOW()'
+                     ON DUPLICATE KEY UPDATE fatura_id = VALUES(fatura_id), liberado_em = NOW()'
                 )->execute([$clienteId, $produtoId, $faturaId]);
             } else {
                 app_pdo()->prepare(
-                    'INSERT INTO cliente_produtos (cliente_id, produto_id, liberado_em, created_at) VALUES (?,?,NOW(),NOW())
-                     ON CONFLICT (cliente_id, produto_id) DO NOTHING'
+                    'INSERT IGNORE INTO cliente_produtos (cliente_id, produto_id, liberado_em, created_at) VALUES (?,?,NOW(),NOW())'
                 )->execute([$clienteId, $produtoId]);
             }
             billing_log('liberacao_single', 'cli_' . $clienteId, 'Produto único #' . $produtoId . ' (' . ($prod['nome'] ?? '') . ')');

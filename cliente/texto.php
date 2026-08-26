@@ -107,8 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formAtivo) {
             $st = app_pdo()->prepare(
                 "INSERT INTO textos_gravacao
                  (cliente_id, nome, email, telefone, whatsapp, titulo, texto, status, lido, lido_cliente, created_at)
-                 VALUES (?,?,?,?,?,?,?,'pendente',0,1,NOW())
-                 RETURNING id"
+                 VALUES (?,?,?,?,?,?,?,'pendente',0,1,NOW())"
             );
             $st->execute([
                 $cliId,
@@ -119,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formAtivo) {
                 $titulo,
                 $texto,
             ]);
-            $newId = intval($st->fetchColumn());
+            $newId = intval(app_pdo()->lastInsertId());
             if ($newId > 0) {
                 header('Location: ' . app_url('cliente/texto.php?id=' . $newId . '&ok=1'));
                 exit;

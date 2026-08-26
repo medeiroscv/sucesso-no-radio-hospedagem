@@ -16,7 +16,7 @@ function app_db_config(): array {
     if (!file_exists(app_db_config_path())) {
         http_response_code(503);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['error' => 'Sistema nao configurado. Defina DATABASE_URL ou DB_* no EasyPanel.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => 'Sistema nao configurado. Acesse /install.php ou defina DB_* no servidor.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $cfg = require app_db_config_path();
@@ -27,16 +27,14 @@ function app_pdo(): PDO {
     static $pdo = null;
     if ($pdo instanceof PDO) return $pdo;
     $c = app_db_config();
-    $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $c['host'], $c['port'], $c['database']);
+    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $c['host'], $c['port'], $c['database']);
     $pdo = new PDO($dsn, $c['username'], $c['password'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
     $tz = app_env('APP_TIMEZONE', 'America/Sao_Paulo');
-    try {
-        $pdo->exec("SET TIME ZONE 'America/Sao_Paulo'");
-    } catch (Throwable $e) { /* ok */ }
+    try { $pdo->exec("SET time_zone = '-03:00'"); } catch (Throwable $e) { /* servidor sem tabelas de timezone */ }
     date_default_timezone_set($tz);
     // auto-migrate em requests web (leve)
     if (PHP_SAPI !== 'cli') {
@@ -75,7 +73,7 @@ function app_db_version(): int {
 }
 
 function app_table_exists(PDO $pdo, string $table): bool {
-    $st = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name = ?");
+    $st = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?");
     $st->execute([$table]);
     return (bool)$st->fetchColumn();
 }
@@ -455,14 +453,13 @@ function app_bootstrap_database(PDO $pdo): void {
         'color_footer' => '',
     ];
     $st = $pdo->prepare(
-        "INSERT INTO site_settings (chave, valor, updated_at) VALUES (?, ?, NOW())
-         ON CONFLICT (chave) DO NOTHING"
+        "INSERT IGNORE INTO site_settings (chave, valor, updated_at) VALUES (?, ?, NOW())"
     );
     foreach ($defaults as $k => $v) {
         if ($k === 'db_version') {
             $pdo->prepare(
                 "INSERT INTO configuracoes (chave, valor, updated_at) VALUES ('db_version', ?, NOW())
-                 ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, updated_at = NOW()"
+                 ON DUPLICATE KEY UPDATE valor = VALUES(valor), updated_at = NOW()"
             )->execute([$defaults['db_version']]);
             continue;
         }
@@ -477,9 +474,8 @@ function app_bootstrap_database(PDO $pdo): void {
         ['Programetes', 'programetes', 'programete', 4],
     ];
     $stc = $pdo->prepare(
-        "INSERT INTO categorias (nome, slug, tipo, ordem, ativo, created_at)
-         VALUES (?, ?, ?, ?, 1, NOW())
-         ON CONFLICT (slug) DO NOTHING"
+        "INSERT IGNORE INTO categorias (nome, slug, tipo, ordem, ativo, created_at)
+         VALUES (?, ?, ?, ?, 1, NOW())"
     );
     foreach ($cats as $c) {
         $stc->execute($c);
@@ -490,14 +486,12 @@ function app_bootstrap_database(PDO $pdo): void {
     // Nextcloud settings
     $ncDefaults = ['nc_server','nc_user','nc_pass'];
     $stNc = $pdo->prepare(
-        "INSERT INTO site_settings (chave, valor, updated_at) VALUES (?, '', NOW())
-         ON CONFLICT (chave) DO NOTHING"
+        "INSERT IGNORE INTO site_settings (chave, valor, updated_at) VALUES (?, '', NOW())"
     );
     foreach ($ncDefaults as $k) $stNc->execute([$k]);
     // nc_show_meta default = '1'
     $pdo->prepare(
-        "INSERT INTO site_settings (chave, valor, updated_at) VALUES ('nc_show_meta', '1', NOW())
-         ON CONFLICT (chave) DO NOTHING"
+        "INSERT IGNORE INTO site_settings (chave, valor, updated_at) VALUES ('nc_show_meta', '1', NOW())"
     )->execute();
 
     // nc_pasta column for existing databases
@@ -596,7 +590,7 @@ function app_migrate_to_conteudos(PDO $pdo): void {
     if ($count > 0) {
         $pdo->prepare(
             "INSERT INTO configuracoes (chave, valor, updated_at) VALUES ('conteudos_migrated', '1', NOW())
-             ON CONFLICT (chave) DO UPDATE SET valor = '1', updated_at = NOW()"
+             ON DUPLICATE KEY UPDATE valor = '1', updated_at = NOW()"
         )->execute();
         return;
     }
@@ -605,10 +599,9 @@ function app_migrate_to_conteudos(PDO $pdo): void {
     if (app_table_exists($pdo, 'programas')) {
         $rows = $pdo->query('SELECT * FROM programas ORDER BY id')->fetchAll();
         $ins = $pdo->prepare(
-            'INSERT INTO conteudos
+            'INSERT IGNORE INTO conteudos
              (id, tipo, titulo, slug, resumo, descricao, capa, duracao, blocos, dias, insercoes, destaque, ativo, ordem, whatsapp_msg, created_at, updated_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-             ON CONFLICT (id) DO NOTHING'
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
         );
         foreach ($rows as $r) {
             $tipo = app_map_periodo_to_tipo((string)($r['periodo'] ?? 'diario'), intval($r['categoria_id'] ?? 0), $pdo);
@@ -638,19 +631,13 @@ function app_migrate_to_conteudos(PDO $pdo): void {
         } catch (Throwable $e) { /* ok */ }
     }
 
-    // Ajusta sequence
-    try {
-        $pdo->exec("SELECT setval(pg_get_serial_sequence('conteudos','id'), COALESCE((SELECT MAX(id) FROM conteudos), 1))");
-    } catch (Throwable $e) { /* ok */ }
-
     // --- Programetes → conteudos (novos IDs) ---
     if (app_table_exists($pdo, 'programetes')) {
         $rows = $pdo->query('SELECT * FROM programetes ORDER BY id')->fetchAll();
         $ins = $pdo->prepare(
             'INSERT INTO conteudos
              (tipo, titulo, slug, resumo, descricao, capa, duracao, blocos, dias, insercoes, destaque, ativo, ordem, whatsapp_msg, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-             RETURNING id'
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
         );
         $upDemo = $pdo->prepare(
             "UPDATE demonstrativos SET tipo_conteudo = 'conteudo', conteudo_id = ? WHERE tipo_conteudo = 'programete' AND conteudo_id = ?"
@@ -685,7 +672,7 @@ function app_migrate_to_conteudos(PDO $pdo): void {
                 '',
                 $r['created_at'] ?? date('Y-m-d H:i:s'),
             ]);
-            $newId = intval($ins->fetchColumn());
+            $newId = intval($pdo->lastInsertId());
             if ($newId > 0) {
                 $upDemo->execute([$newId, intval($r['id'])]);
             }
@@ -694,7 +681,7 @@ function app_migrate_to_conteudos(PDO $pdo): void {
 
     $pdo->prepare(
         "INSERT INTO configuracoes (chave, valor, updated_at) VALUES ('conteudos_migrated', '1', NOW())
-         ON CONFLICT (chave) DO UPDATE SET valor = '1', updated_at = NOW()"
+         ON DUPLICATE KEY UPDATE valor = '1', updated_at = NOW()"
     )->execute();
 }
 
@@ -833,7 +820,7 @@ function cliente_salvar_liberacoes(int $clienteId, array $tipos, bool $acessoTot
     $pdo->prepare('DELETE FROM cliente_tipos WHERE cliente_id = ?')->execute([$clienteId]);
     if ($acessoTotal) return;
     $ins = $pdo->prepare(
-        'INSERT INTO cliente_tipos (cliente_id, tipo, created_at) VALUES (?,?,NOW()) ON CONFLICT DO NOTHING'
+        'INSERT IGNORE INTO cliente_tipos (cliente_id, tipo, created_at) VALUES (?,?,NOW())'
     );
     foreach ($tipos as $tipo) {
         $tipo = trim((string)$tipo);
@@ -857,7 +844,7 @@ function cliente_adicionar_liberacoes(int $clienteId, array $tipos, bool $acesso
         return;
     }
     $ins = $pdo->prepare(
-        'INSERT INTO cliente_tipos (cliente_id, tipo, created_at) VALUES (?,?,NOW()) ON CONFLICT DO NOTHING'
+        'INSERT IGNORE INTO cliente_tipos (cliente_id, tipo, created_at) VALUES (?,?,NOW())'
     );
     foreach ($tipos as $tipo) {
         $tipo = trim((string)$tipo);
@@ -1202,7 +1189,7 @@ function app_setting(string $chave, string $default = ''): string {
 function app_setting_set(string $chave, string $valor): void {
     $st = app_pdo()->prepare(
         "INSERT INTO site_settings (chave, valor, updated_at) VALUES (?, ?, NOW())
-         ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, updated_at = NOW()"
+         ON DUPLICATE KEY UPDATE valor = VALUES(valor), updated_at = NOW()"
     );
     $st->execute([$chave, $valor]);
 }
@@ -1265,7 +1252,7 @@ function app_config_secoes(): array {
         'atualizacao' => [
             'label' => 'Atualização do site',
             'icon' => '🔄',
-            'desc' => 'Atualizar código via GitHub sem rebuild do EasyPanel',
+            'desc' => 'Atualizar código via GitHub na hospedagem',
         ],
     ];
 }
@@ -1596,7 +1583,7 @@ function cliente_salvar_produtos_atribuidos(int $clienteId, array $produtoIds): 
             ->execute([$clienteId]);
         if ($produtoIds) {
             $ins = $pdo->prepare(
-                'INSERT INTO cliente_produtos (cliente_id, produto_id, created_at) VALUES (?,?,NOW()) ON CONFLICT DO NOTHING'
+                'INSERT IGNORE INTO cliente_produtos (cliente_id, produto_id, created_at) VALUES (?,?,NOW())'
             );
             foreach ($produtoIds as $pid) {
                 $pid = intval($pid);

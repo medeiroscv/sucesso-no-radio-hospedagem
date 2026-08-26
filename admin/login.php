@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $erro = 'Usuário ou senha inválidos.';
     } catch (Throwable $e) {
-        $erro = 'Erro de conexão com o banco. Confira o Postgres no EasyPanel.';
+        $erro = 'Erro de conexão com o banco. Confira os dados MySQL da hospedagem.';
     }
 }
 ?>
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="field"><label>Senha</label><input type="password" name="senha" required autocomplete="current-password"></div>
             <button class="btn btn-primary" type="submit" style="width:100%;">Entrar</button>
         </form>
-        <p class="muted" style="margin-top:16px;">No EasyPanel use BOOTSTRAP_ADMIN_USER e BOOTSTRAP_ADMIN_PASSWORD no primeiro deploy.</p>
+        <p class="muted" style="margin-top:16px;">O primeiro administrador é criado durante a instalação em <code>/install.php</code>.</p>
     </div>
 </div>
 </body>

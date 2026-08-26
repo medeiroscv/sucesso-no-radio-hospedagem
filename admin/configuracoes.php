@@ -392,7 +392,7 @@ elseif ($sec === 'financeiro'):
             (<code>$aact_hmlg_…</code>).
             Produção: <a href="https://www.asaas.com" target="_blank" rel="noopener">asaas.com</a>
             (<code>$aact_prod_…</code>).
-            Variável <code>ASAAS_API_KEY</code> no EasyPanel tem prioridade se preenchida.
+            A variável de servidor <code>ASAAS_API_KEY</code> tem prioridade se preenchida.
         </p>
         <?php if ($keyEnv === 'production' && app_setting('asaas_sandbox', '1') === '1'): ?>
             <div class="alert alert-ok" style="margin-bottom:12px;">
@@ -642,7 +642,7 @@ elseif ($sec === 'atualizacao'):
                 <label>Token do GitHub <?= $hasToken ? '<span class="badge badge-ok">token salvo</span>' : '<span class="badge badge-off">sem token</span>' ?></label>
                 <input type="password" name="github_token" value="" placeholder="<?= $hasToken ? '•••••••• (deixe em branco para manter)' : 'ghp_… ou github_pat_… (opcional se o repo for público)' ?>" autocomplete="new-password">
                 <?php if ($tokenEnv): ?>
-                    <p class="muted" style="margin-top:6px;font-size:.8rem;">Há <code>GITHUB_TOKEN</code> no ambiente (EasyPanel) — tem prioridade sobre o token salvo no painel.</p>
+                    <p class="muted" style="margin-top:6px;font-size:.8rem;">Há <code>GITHUB_TOKEN</code> no ambiente do servidor — tem prioridade sobre o token salvo no painel.</p>
                 <?php endif; ?>
             </div>
             <?php if ($hasToken && !$tokenEnv): ?>
@@ -650,7 +650,7 @@ elseif ($sec === 'atualizacao'):
                     <label><input type="checkbox" name="remover_github_token" value="1"> Remover token salvo</label>
                 </div>
             <?php elseif ($hasToken && $tokenEnv): ?>
-                <p class="muted" style="font-size:.82rem;">Token efetivo vem do ambiente. Para limpar o do banco, marque e salve após remover a variável no EasyPanel.</p>
+                <p class="muted" style="font-size:.82rem;">Token efetivo vem do ambiente. Para limpar o do banco, marque e salve após remover a variável do servidor.</p>
                 <div class="field">
                     <label><input type="checkbox" name="remover_github_token" value="1"> Remover token salvo no banco</label>
                 </div>

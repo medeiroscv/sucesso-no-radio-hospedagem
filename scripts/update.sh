@@ -28,14 +28,14 @@ done
 log() { echo "[update $(date +%H:%M:%S)] $*"; }
 
 if ! command -v git >/dev/null 2>&1; then
-  echo "ERRO: git não encontrado. Instale o Git ou faça redeploy no EasyPanel."
+  echo "ERRO: git não encontrado. Instale o Git ou atualize os arquivos pelo painel da hospedagem."
   exit 1
 fi
 
 if [ ! -d "$ROOT/.git" ]; then
   echo "ERRO: pasta .git não encontrada em $ROOT"
-  echo "Neste ambiente (Docker/EasyPanel sem repositório), use:"
-  echo "  1) EasyPanel → Deploy / Redeploy do app a partir do GitHub"
+  echo "Neste ambiente sem repositório Git, use:"
+  echo "  1) Gerenciador de arquivos do Hestia ou acesso SSH para atualizar o código"
   echo "  2) Ou clone o repo e aponte o volume/código corretamente"
   exit 1
 fi
@@ -126,4 +126,4 @@ fi
 rm -f "$ROOT/data/update_check.json" 2>/dev/null || true
 
 log "OK — agora em ${NEW:0:7}: $MSG"
-log "Reinicie o container/Apache se necessário (EasyPanel: Restart)."
+log "Reinicie o PHP-FPM/Apache pelo Hestia se necessário."

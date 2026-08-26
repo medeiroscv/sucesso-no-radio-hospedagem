@@ -1,6 +1,6 @@
 <?php
 /**
- * Lê variáveis de ambiente (EasyPanel / Docker).
+ * Lê variáveis de ambiente do servidor (opcional no Hestia).
  */
 function app_env(string $key, $default = null) {
     $v = getenv($key);
@@ -22,10 +22,11 @@ function app_db_config_from_env(): ?array {
     if (is_string($url) && $url !== '') {
         $p = parse_url($url);
         if (!empty($p['host'])) {
+            $scheme = strtolower((string)($p['scheme'] ?? 'mysql'));
             return [
-                'driver' => 'pgsql',
+                'driver' => in_array($scheme, ['mysql', 'mariadb'], true) ? 'mysql' : $scheme,
                 'host' => $p['host'],
-                'port' => (string)($p['port'] ?? 5432),
+                'port' => (string)($p['port'] ?? 3306),
                 'database' => ltrim((string)($p['path'] ?? '/'), '/'),
                 'username' => $p['user'] ?? '',
                 'password' => $p['pass'] ?? '',
@@ -35,11 +36,11 @@ function app_db_config_from_env(): ?array {
     $host = app_env('DB_HOST', '');
     if ($host === '') return null;
     return [
-        'driver' => 'pgsql',
+        'driver' => 'mysql',
         'host' => $host,
-        'port' => (string)app_env('DB_PORT', '5432'),
+        'port' => (string)app_env('DB_PORT', '3306'),
         'database' => (string)app_env('DB_DATABASE', app_env('DB_NAME', 'sucesso_radio')),
-        'username' => (string)app_env('DB_USERNAME', app_env('DB_USER', 'postgres')),
+        'username' => (string)app_env('DB_USERNAME', app_env('DB_USER', '')),
         'password' => (string)app_env('DB_PASSWORD', app_env('DB_PASS', '')),
     ];
 }

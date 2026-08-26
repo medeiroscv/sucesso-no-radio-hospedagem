@@ -6,5 +6,6 @@
 !/uploads/programas/.gitkeep
 !/uploads/banners/.gitkeep
 .env
+config/database.php
 *.log
 .DS_Store

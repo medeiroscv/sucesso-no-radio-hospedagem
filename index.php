@@ -23,7 +23,7 @@ try {
         "SELECT * FROM banners WHERE ativo = 1 ORDER BY ordem ASC, id DESC LIMIT 5"
     )->fetchAll();
 } catch (Throwable $e) {
-    $erro = 'Conteúdo ainda não disponível. Configure o banco no EasyPanel (AUTO_INSTALL + Postgres).';
+    $erro = 'Conteúdo ainda não disponível. Configure o banco MySQL em /install.php.';
 }
 
 $s = site_settings_all();

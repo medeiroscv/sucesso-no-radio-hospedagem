@@ -339,7 +339,7 @@ admin_flash($ok, $err);
 <div class="card">
     <h3 style="margin-bottom:8px;">Automação (cron)</h3>
     <p class="muted" style="font-size:.88rem;margin-bottom:10px;">
-        Chame diariamente (EasyPanel Cron / curl) para gerar faturas e cobranças sem depender de alguém abrir o admin:
+        Chame diariamente pelo Cron do Hestia para gerar faturas e cobranças sem depender de alguém abrir o admin:
     </p>
     <pre style="background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.8rem;overflow:auto;">curl -s "https://SEU-DOMINIO/api/billing-cron.php?token=SEU_TOKEN"</pre>
     <p class="muted" style="font-size:.82rem;margin-top:8px;">
